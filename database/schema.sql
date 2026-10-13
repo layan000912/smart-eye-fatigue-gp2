@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS Session (
 CREATE TABLE IF NOT EXISTS Alert_Log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id INTEGER NOT NULL REFERENCES Session(id) ON DELETE CASCADE,
-    alert_type TEXT NOT NULL CHECK (alert_type IN ('20-20-20', 'Fatigue')),
+    alert_type TEXT NOT NULL CHECK (alert_type IN (
+        '20-20-20', 'Fatigue', 'Drowsiness', 'Stare',
+        'Proximity', 'ProximityPersistent', 'LongSitting', 'Away'
+    )),
     timestamp TEXT NOT NULL DEFAULT (datetime('now')),
     user_action TEXT NOT NULL CHECK (user_action IN ('Snooze', 'Skip', 'Completed'))
 );

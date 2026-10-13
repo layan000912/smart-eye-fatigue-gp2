@@ -93,7 +93,7 @@ crud.end_session(
 
 | المعامل | القيم المسموحة (بالضبط، حساس لحالة الأحرف) |
 |---|---|
-| `alert_type` | `'20-20-20'` أو `'Fatigue'` |
+| `alert_type` | `'20-20-20'`, `'Fatigue'`, `'Drowsiness'`, `'Stare'`, `'Proximity'`, `'ProximityPersistent'`, `'LongSitting'`, أو `'Away'` |
 | `user_action` | `'Snooze'` أو `'Skip'` أو `'Completed'` |
 
 ```python
