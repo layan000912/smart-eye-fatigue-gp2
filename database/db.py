@@ -1,7 +1,18 @@
+import os
 import sqlite3
+import sys
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "app.db"
+
+def data_dir() -> Path:
+    """Where the database/log live. Source run: next to the code. Packaged .exe: %LOCALAPPDATA%\\SmartEyeFatigue
+    (the install folder may be read-only and would be wiped on update)."""
+    if getattr(sys, "frozen", False):
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "SmartEyeFatigue"
+    return Path(__file__).resolve().parent
+
+
+DB_PATH = data_dir() / "app.db"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 

@@ -11,14 +11,21 @@ def calculate_ear(eye_points):
     if eye_points is None or len(eye_points) != 6:
         raise ValueError("calculate_ear expects exactly 6 (x, y) points.")
 
-    p1, p2, p3, p4, p5, p6 = eye_points
+    try:
+        points = [(float(point[0]), float(point[1])) for point in eye_points]
+    except (TypeError, ValueError, IndexError):
+        raise ValueError("Eye points must contain six numeric (x, y) pairs.")
+    if not all(math.isfinite(value) for point in points for value in point):
+        raise ValueError("Eye points must be finite numbers.")
+
+    p1, p2, p3, p4, p5, p6 = points
 
     vertical_1 = euclidean_distance(p2, p6)
     vertical_2 = euclidean_distance(p3, p5)
     horizontal = euclidean_distance(p1, p4)
 
-    if horizontal == 0:
-        return 0.0
+    if horizontal <= 1e-9:
+        raise ValueError("Eye corner points are degenerate; horizontal eye width is zero.")
 
     return (vertical_1 + vertical_2) / (2.0 * horizontal)
 
@@ -32,9 +39,13 @@ def calculate_avg_ear(landmarks):
 
 class BlinkCounter:
     def __init__(self, ear_threshold=0.25, consecutive_frames=2, window_seconds=60):
-        self.ear_threshold = ear_threshold
-        self.consecutive_frames = consecutive_frames
-        self.window_seconds = window_seconds
+        if not 0.0 < float(ear_threshold) < 1.0:
+            raise ValueError("ear_threshold must be between 0 and 1.")
+        if int(consecutive_frames) < 1 or float(window_seconds) <= 0:
+            raise ValueError("consecutive_frames and window_seconds must be positive.")
+        self.ear_threshold = float(ear_threshold)
+        self.consecutive_frames = int(consecutive_frames)
+        self.window_seconds = float(window_seconds)
 
         self._low_ear_streak = 0
         self._total_blinks = 0

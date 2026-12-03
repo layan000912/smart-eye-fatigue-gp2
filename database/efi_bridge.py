@@ -5,6 +5,7 @@ their public classes exactly as written.
 """
 
 import sys
+import time
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -25,24 +26,33 @@ class EFISessionBridge:
         self._alerts = AlertManager(work_minutes=work_minutes)
         self._session_id = None
         self._breaks_taken = 0
+        self._last_reading_at = None
 
     def start_session(self) -> int:
         self._session_id = crud.start_session(self.user_id, self._conn)
         self._breaks_taken = 0
+        self._last_reading_at = None
         return self._session_id
 
-    def record_reading(self, eye_input, distance_cm: float = 55.0) -> dict:
+    def record_reading(self, eye_input, distance_cm: float = None, dt: float = None) -> dict:
         """Feed one reading (landmarks dict, EAR-analyzer dict, or raw EAR
-        float) through EFICalculator, then AlertManager. Logs an alert to
-        the database whenever one is triggered."""
+        float) through EFICalculator, then AlertManager. Only flags the
+        alert on the result; it is logged once the user actually responds,
+        via record_break_action(), so the database never records a user
+        action that hasn't happened yet."""
         if self._session_id is None:
             raise RuntimeError("start_session() must be called first")
 
-        calc_result = self._calc.process(eye_input, distance_cm=distance_cm)
-        alert_type, alert_msg = self._alerts.evaluate(calc_result)
+        # The engine's timers (stare, 20-minute work limit, drowsiness) advance by `dt` per
+        # reading. Its default (0.033 s) assumes ~30 readings per second, but the UI feeds
+        # one reading per second, so we pass the real elapsed time instead.
+        now = time.monotonic()
+        if dt is None:
+            dt = 0.033 if self._last_reading_at is None else min(now - self._last_reading_at, 5.0)
+        self._last_reading_at = now
 
-        if alert_type is not None:
-            crud.log_alert(self._session_id, alert_type, "Snooze", self._conn)
+        calc_result = self._calc.process(eye_input, distance_cm=distance_cm, dt=dt)
+        alert_type, alert_msg = self._alerts.evaluate(calc_result, dt=dt)
 
         calc_result["alert_type"] = alert_type
         calc_result["alert_msg"] = alert_msg
@@ -53,11 +63,25 @@ class EFISessionBridge:
         crud.log_alert(self._session_id, alert_type, action, self._conn)
         if action == "Completed":
             self._alerts.confirm_break_completed()
+            self._calc.reset_interval()
             self._breaks_taken += 1
         elif action == "Snooze":
             self._alerts.snooze()
         elif action == "Skip":
             self._alerts.skip()
+            self._calc.reset_interval()
+
+    def seconds_until_break(self) -> int:
+        """Face-present time left before the next 20-20-20 break (the timer pauses while away)."""
+        if self._alerts.break_active:
+            return 0
+        return max(0, int(self._alerts.work_limit - self._alerts.work_time))
+
+    def note_natural_break(self) -> None:
+        """The user was away from the screen long enough: that already was a break, restart the timer."""
+        self._alerts.work_time = 0.0
+        self._alerts.sitting_time = 0.0
+        self._alerts.break_active = False
 
     def end_session(self) -> dict:
         if self._session_id is None:

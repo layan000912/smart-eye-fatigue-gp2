@@ -82,7 +82,7 @@ class AlertManager:
             return self._trigger("Fatigue", f"مؤشر الإجهاد مرتفع ({score}%): خذ استراحة للعين. {tip}")
 
         # 4. الاقتراب من الشاشة (أقل من 35 سم)
-        if dist < 35.0:
+        if dist is not None and dist < 35.0:
             self.close_distance_time += dt
             if self.close_distance_time >= 60.0:
                 return self._trigger("ProximityPersistent", "اقتراب مستمر لأكثر من دقيقة، تراجع للخلف")
@@ -114,9 +114,9 @@ class AlertManager:
     def get_diagnostic_tip(self, res):
         if not res:
             return ""
-        b = res.get("avg_blink_20m", res.get("score_blink", 0))
-        g = res.get("avg_stare_20m", res.get("score_stare", 0))
-        d = res.get("avg_distance_20m", res.get("score_distance", 0))
+        b = res.get("avg_blink_20m", res.get("score_blink", 0)) or 0
+        g = res.get("avg_stare_20m", res.get("score_stare", 0)) or 0
+        d = res.get("avg_distance_20m", res.get("score_distance", 0)) or 0
         if b >= 15 and b >= g and b >= d:
             return "ملاحظة: معدل الرمش منخفض."
         if d >= 15 and d >= g:

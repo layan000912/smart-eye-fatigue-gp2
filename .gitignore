@@ -44,3 +44,8 @@ htmlcov/
 # Output artifacts
 output/*
 !output/.gitkeep
+
+# build output
+build/
+dist/
+venv/
