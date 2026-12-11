@@ -370,8 +370,8 @@ STRINGS.update({
 })
 
 STRINGS.update({
-    "smtp.title": "Email sending (SMTP account)",
-    "smtp.hint": "For whoever runs the app: Smart Eye sends reports and codes through one SMTP account. Regular users do not need this. Brevo (free, 300/day): server smtp-relay.brevo.com, port 587, your SMTP login, your SMTP key, and a verified sender as the From address. Gmail: smtp.gmail.com, port 587, your address and an App Password. Settings stay on this computer in a .env file.", "smtp.hint_old": "Smart Eye sends reports and codes from one Gmail account. Use an App Password (Google Account > Security > 2-Step Verification > App passwords), not your normal password. Settings stay on this computer in a .env file.",
+    "smtp.title": "SMTP)",
+    "smtp.hint": "",
     "smtp.title_box": "Email settings",
     "smtp.host": "SMTP server",
     "smtp.port": "SMTP port (587 = STARTTLS)",
@@ -405,7 +405,7 @@ STRINGS.update({
     "event.weekly_setup.body": "Add the sender email in Settings > Notifications to send reports.",
     "event.pdf_created.title": "PDF report created",
     "event.pdf_created.body": "Saved to {path}",
-    "event.data_saved.title": "👁️💙 Session saved",
+    "event.data_saved.title": "Session saved",
     "event.data_saved.body": "Your monitoring data was saved and is available in Reports.",
     "event.camera.title": "Camera unavailable",
 })

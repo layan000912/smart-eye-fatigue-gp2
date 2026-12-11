@@ -40,6 +40,25 @@ def test_blink_counter_counts_once_after_eye_reopens():
     assert counter.total_blinks == 1
 
 
+def test_ear_wobbling_around_the_threshold_is_one_blink_not_many():
+    counter = BlinkCounter(ear_threshold=0.22, consecutive_frames=2)
+    t = 1.0
+    for ear in (0.20, 0.21, 0.23, 0.21, 0.23, 0.20, 0.23, 0.21):  # never clearly reopens above 0.242
+        t += 0.03
+        counter.update(ear, timestamp=t)
+    assert counter.total_blinks == 0
+    assert counter.update(0.30, timestamp=t + 0.03) is True
+    assert counter.total_blinks == 1
+
+
+def test_long_eye_closure_is_not_a_blink():
+    counter = BlinkCounter(ear_threshold=0.22, consecutive_frames=2)
+    for i in range(30):  # one second with the eyes half closed (looking at the keyboard)
+        counter.update(0.15, timestamp=1.0 + i / 30)
+    assert counter.update(0.30, timestamp=2.05) is False
+    assert counter.total_blinks == 0
+
+
 def test_analyzer_returns_both_eye_ears_and_blink_count():
     analyzer = EyeFatigueAnalyzer(ear_threshold=0.22, consecutive_frames=2)
     open_eye = eye_points(5)

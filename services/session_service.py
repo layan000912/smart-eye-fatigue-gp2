@@ -1,5 +1,6 @@
 import sqlite3
 import time
+from collections import deque
 from datetime import datetime
 from typing import List, Optional
 
@@ -15,7 +16,9 @@ _SUPPORTED_ALERTS = (ALERT_20_20_20, ALERT_FATIGUE)
 
 # --- alert policy: accurate and not annoying -------------------------------------------------
 FATIGUE_SCORE = 65.0              # strain score (0-100) that counts as high fatigue
-FATIGUE_SUSTAIN_SECONDS = 90.0    # ...and it must stay that high this long (ignores momentary spikes)
+FATIGUE_SUSTAIN_SECONDS = 60.0    # ...it must be that high this long in total (ignores momentary spikes)...
+FATIGUE_WINDOW_SECONDS = 90.0     # ...within this recent window. Not an unbroken streak: every blink resets
+                                  # the staring time and briefly lowers the score, so a streak never completes.
 FATIGUE_COOLDOWN_SECONDS = 20 * 60  # at most one fatigue alert per 20 minutes
 BREAK_SETTLE_SECONDS = 5 * 60     # no fatigue alert right after the user took a break
 BREAK_DUE_SOON_SECONDS = 3 * 60   # no fatigue alert when the regular 20-20-20 break is about to fire
@@ -41,7 +44,7 @@ class SessionService:
     def _reset_policy_state(self) -> None:
         self._last_tick: Optional[float] = None
         self._pending_since: Optional[float] = None
-        self._high_strain_seconds = 0.0
+        self._strain_log: deque = deque()  # (tick time, seconds of high strain in that tick)
         self._last_fatigue_at: Optional[float] = None
         self._last_break_at: Optional[float] = None
         self._absent_seconds = 0.0
@@ -126,7 +129,7 @@ class SessionService:
         self._track_presence(face_detected, dt)
         self._expire_pending(now)
         if not face_detected:
-            self._high_strain_seconds = 0.0
+            self._strain_log.clear()
             return None
         return self._next_alert(calc_result, dt, now)
 
@@ -143,12 +146,12 @@ class SessionService:
         if self._pending_alert is not None:
             return None
         # "Fatigue" from the engine can also come from a 5 s squint (noisy), so it is not used directly:
-        # we require the strain score itself to stay high for a while.
-        if calc_result.get("strain_score", 0.0) >= FATIGUE_SCORE:
-            self._high_strain_seconds += dt
-        else:
-            self._high_strain_seconds = 0.0
-        if self._high_strain_seconds < FATIGUE_SUSTAIN_SECONDS:
+        # we require the strain score itself to be high for most of the recent window.
+        high = calc_result.get("strain_score", 0.0) >= FATIGUE_SCORE
+        self._strain_log.append((now, dt if high else 0.0))
+        while self._strain_log and self._strain_log[0][0] <= now - FATIGUE_WINDOW_SECONDS:
+            self._strain_log.popleft()
+        if sum(seconds for _, seconds in self._strain_log) < FATIGUE_SUSTAIN_SECONDS:
             return None
         if self._last_fatigue_at is not None and now - self._last_fatigue_at < FATIGUE_COOLDOWN_SECONDS:
             return None
@@ -157,7 +160,7 @@ class SessionService:
         if self._bridge.seconds_until_break() <= BREAK_DUE_SOON_SECONDS:
             return None
         self._last_fatigue_at = now
-        self._high_strain_seconds = 0.0
+        self._strain_log.clear()
         return self._raise(ALERT_FATIGUE, now)
 
     def _track_presence(self, face_detected: bool, dt: float) -> None:
@@ -224,7 +227,7 @@ class SessionService:
         self._pending_since = None
         if action == "Completed":
             self._last_break_at = time.monotonic()
-            self._high_strain_seconds = 0.0
+            self._strain_log.clear()
         return True
 
     def recent_alerts(self, limit: int = 8) -> List[AlertRecord]:

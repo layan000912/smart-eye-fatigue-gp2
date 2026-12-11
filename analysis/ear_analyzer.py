@@ -38,7 +38,18 @@ def calculate_avg_ear(landmarks):
 
 
 class BlinkCounter:
-    def __init__(self, ear_threshold=0.25, consecutive_frames=2, window_seconds=60):
+    """Counts blinks from EAR.
+
+    Two guards keep landmark noise from being counted as blinks:
+    - hysteresis: once the eye has closed (EAR below the threshold) it only counts as
+      open again above threshold * (1 + reopen_margin), so EAR wobbling around the
+      threshold is one closure, not many;
+    - duration: a closure longer than max_blink_seconds (looking down at the keyboard,
+      resting the eyes) is not a blink.
+    """
+
+    def __init__(self, ear_threshold=0.25, consecutive_frames=2, window_seconds=60,
+                 reopen_margin=0.10, max_blink_seconds=0.5):
         if not 0.0 < float(ear_threshold) < 1.0:
             raise ValueError("ear_threshold must be between 0 and 1.")
         if int(consecutive_frames) < 1 or float(window_seconds) <= 0:
@@ -46,8 +57,11 @@ class BlinkCounter:
         self.ear_threshold = float(ear_threshold)
         self.consecutive_frames = int(consecutive_frames)
         self.window_seconds = float(window_seconds)
+        self.reopen_margin = float(reopen_margin)
+        self.max_blink_seconds = float(max_blink_seconds)
 
         self._low_ear_streak = 0
+        self._closed_at = None
         self._total_blinks = 0
         self._blink_timestamps = deque()
 
@@ -58,13 +72,19 @@ class BlinkCounter:
         blink_completed = False
 
         if avg_ear < self.ear_threshold:
+            if self._low_ear_streak == 0:
+                self._closed_at = timestamp
             self._low_ear_streak += 1
+        elif self._low_ear_streak and avg_ear < self.ear_threshold * (1.0 + self.reopen_margin):
+            pass  # between the closing and reopening levels: the eye has not clearly reopened yet
         else:
-            if self._low_ear_streak >= self.consecutive_frames:
+            if (self._low_ear_streak >= self.consecutive_frames
+                    and timestamp - self._closed_at <= self.max_blink_seconds):
                 self._total_blinks += 1
                 self._blink_timestamps.append(timestamp)
                 blink_completed = True
             self._low_ear_streak = 0
+            self._closed_at = None
 
         self._drop_old_timestamps(timestamp)
         return blink_completed
@@ -85,6 +105,7 @@ class BlinkCounter:
 
     def reset(self):
         self._low_ear_streak = 0
+        self._closed_at = None
         self._total_blinks = 0
         self._blink_timestamps.clear()
 

@@ -37,6 +37,19 @@ MAX_NO_FRAME_SECONDS = 5.0
 WARMUP_SECONDS = 30.0
 RATE_WINDOW_SECONDS = 60.0
 
+# ---- per-user blink threshold ------------------------------------------------
+# Open-eye EAR differs a lot between people. With a fixed threshold, a user whose open
+# eyes sit just above it gets landmark noise counted as blinks. The blink threshold is
+# therefore lowered to CLOSE_RATIO of the user's own open-eye EAR (a high percentile of
+# recent frames, so blinks do not drag it down). The Settings threshold stays the upper
+# limit: calibration only ever lowers it.
+CALIBRATION_MIN_FRAMES = 30      # about one second of video before calibrating
+BASELINE_FRAMES = 900            # about 30 seconds of recent frames
+BASELINE_PERCENTILE = 0.8
+CLOSE_RATIO = 0.75
+MIN_BLINK_THRESHOLD = 0.12
+RECALIBRATE_EVERY_FRAMES = 15
+
 # ---- distance estimate ------------------------------------------------------
 # Distance from the screen is estimated from the pixel distance between the eye centres
 # with the pinhole-camera model:  distance = IPD * focal_px / ipd_px.
@@ -106,6 +119,9 @@ class RealMonitoringSource:
         self._active_face_seconds = 0.0
         self._last_face_at: Optional[float] = None
         self._distance_ema: Optional[float] = None
+        self._ear_history: deque = deque(maxlen=BASELINE_FRAMES)
+        self._frames_since_calibration = 0
+        self.blink_threshold = ear_threshold
 
     # ---------------- lifecycle ----------------
     def start(self) -> None:
@@ -157,6 +173,7 @@ class RealMonitoringSource:
 
     def _on_face(self, landmarks: dict) -> None:
         result = self._analyzer.process(landmarks)
+        self._calibrate(result["avg_ear"])
         now = time.monotonic()
         distance = estimate_distance_cm(landmarks) if USE_DISTANCE_ESTIMATE else None
         with self._lock:
@@ -177,6 +194,19 @@ class RealMonitoringSource:
             if distance is not None:
                 self._distances.append(distance)
             self._last_result = result
+
+    def _calibrate(self, avg_ear: float) -> None:
+        """Keep the blink threshold matched to this user's open-eye EAR (see CLOSE_RATIO)."""
+        self._ear_history.append(avg_ear)
+        self._frames_since_calibration += 1
+        if (len(self._ear_history) < CALIBRATION_MIN_FRAMES
+                or self._frames_since_calibration < RECALIBRATE_EVERY_FRAMES):
+            return
+        self._frames_since_calibration = 0
+        values = sorted(self._ear_history)
+        baseline = values[int(BASELINE_PERCENTILE * (len(values) - 1))]
+        self.blink_threshold = max(MIN_BLINK_THRESHOLD, min(self.ear_threshold, CLOSE_RATIO * baseline))
+        self._analyzer.set_threshold(self.blink_threshold)
 
     # ---------------- reading ----------------
     def latest(self) -> Optional[dict]:

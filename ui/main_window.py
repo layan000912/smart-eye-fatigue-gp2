@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (
 )
 
 from database import crud
+from models.session import ACTION_SNOOZE
 from models.user import UserProfile
 from services import autostart
 from services.auth_service import AuthService
@@ -21,6 +22,7 @@ from services.settings_service import SettingsService
 from ui.components.sidebar import Sidebar
 from ui.components.ambient import AmbientStars
 from ui.components.topbar import TopBar
+from ui.break_popup import BreakPopup
 from ui.context import AppContext
 from ui.pages.break_page import BreakPage
 from ui.pages.dashboard_page import DashboardPage
@@ -82,6 +84,9 @@ class MainWindow(QMainWindow):
         self.tray.autostart_toggled.connect(self._tray_autostart)
         self.tray.quit_requested.connect(self.quit_app)
         self.tray.notification_clicked.connect(self._open_break_page)
+        self.break_popup = BreakPopup(self._alert_pending)
+        self.break_popup.start_requested.connect(self._start_break_from_popup)
+        self.break_popup.snooze_requested.connect(self._snooze_from_popup)
         self.tray.set_autostart_checked(autostart.is_enabled())
         self._weekly_timer = QTimer(self)
         self._weekly_timer.setInterval(WEEKLY_CHECK_MS)
@@ -277,6 +282,7 @@ class MainWindow(QMainWindow):
         self.ctx.session.failed.connect(self.dashboard_page.show_failure)
         self.ctx.session.failed.connect(lambda code: self.notify(t("event.camera.title"), t(code), "error"))
         self.ctx.session.alert_expired.connect(lambda _type: self.break_page.on_show())
+        self.ctx.session.alert_expired.connect(lambda _type: self.break_popup.dismiss())
         self.ctx.session.state_changed.connect(self._sync_tray)
         self.ctx_session_connected = True
 
@@ -285,12 +291,16 @@ class MainWindow(QMainWindow):
         fatigue = alert_type == "Fatigue"
         title = t("alert.type.fatigue" if fatigue else "alert.type.20_20_20")
         message = t("notification.fatigue_body" if fatigue else "notification.scheduled_body")
-        attended = self._is_attended()
-        self.notify(title, message, "warning")
-        if attended or self.ctx.settings.notification_mode == "Full Screen":
-            if not attended:
-                self.show_and_raise()
+        if self.ctx.settings.notification_mode == "Full Screen":
+            self.notify(title, message, "warning")
+            self.show_and_raise()
             self._navigate("break")
+        else:
+            # A card in the corner of the screen, on top of whatever program is in use, instead of
+            # pulling the app forward. Its buttons start the break (opening the break page) or snooze it.
+            if not self._is_attended():
+                QApplication.alert(self, 0)
+            self.break_popup.show_alert(title, message, self.ctx.break_minutes)
         if self.ctx.settings.sound_enabled:
             self._play_sound()
         self._send_email_alert(title, message)
@@ -308,9 +318,23 @@ class MainWindow(QMainWindow):
         QApplication.beep()
 
     def _open_break_page(self) -> None:
+        self.break_popup.dismiss()
         self.show_and_raise()
         if self.ctx.user is not None:
             self._navigate("break")
+
+    def _alert_pending(self) -> bool:
+        session = self.ctx.session
+        return bool(self.ctx.user is not None and session is not None and session.service.pending_alert)
+
+    def _start_break_from_popup(self) -> None:
+        self._open_break_page()
+        if self.ctx.user is not None and not self.break_page._running:
+            self.break_page._toggle_break()
+
+    def _snooze_from_popup(self) -> None:
+        if self.ctx.user is not None and self.ctx.session.service.pending_alert:
+            self.break_page._respond(ACTION_SNOOZE)
 
     def _on_brightness_increased(self, value: int) -> None:
         title = t("notification.brightness_title")

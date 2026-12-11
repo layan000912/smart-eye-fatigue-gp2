@@ -11,7 +11,8 @@ from services.email_service import EmailConfigError
 from services.errors import ServiceError
 from services.password_reset import MODE_EMAILED, MODE_OFFLINE, PasswordResetService
 from services.session_service import (
-    AWAY_BREAK_SECONDS, FATIGUE_COOLDOWN_SECONDS, FATIGUE_SUSTAIN_SECONDS, PENDING_TIMEOUT_SECONDS, SessionService,
+    AWAY_BREAK_SECONDS, FATIGUE_COOLDOWN_SECONDS, FATIGUE_SUSTAIN_SECONDS, FATIGUE_WINDOW_SECONDS,
+    PENDING_TIMEOUT_SECONDS, SessionService,
 )
 from ui import scaling
 
@@ -141,6 +142,7 @@ def clocked(conn, monkeypatch):
 
 
 STRAINED = {"avg_ear": 0.3, "blink_detected": False, "blinks_per_minute": 2.0, "total_blinks": 1, "distance_cm": 25.0}
+RELAXED = {**STRAINED, "blinks_per_minute": 15.0, "distance_cm": 60.0}
 
 
 def test_regular_break_fires_once_after_20_minutes(clocked):
@@ -153,11 +155,21 @@ def test_regular_break_fires_once_after_20_minutes(clocked):
 def test_fatigue_needs_sustained_strain_and_respects_cooldown(clocked):
     service, _source, run = clocked
     assert run(FATIGUE_SUSTAIN_SECONDS - 20, STRAINED) == []  # short strain is ignored
-    run(5, {**STRAINED, "blinks_per_minute": 15.0, "distance_cm": 60.0})
-    assert run(FATIGUE_SUSTAIN_SECONDS - 20, STRAINED) == []  # the streak was reset by the relaxed moment
-    assert run(40, STRAINED) == ["Fatigue"]
+    run(FATIGUE_WINDOW_SECONDS, RELAXED)  # a long relaxed period clears the strain history
+    assert run(FATIGUE_SUSTAIN_SECONDS - 20, STRAINED) == []
+    run(5, RELAXED)  # a brief dip (a blink resets the staring time) must not restart the count
+    assert run(25, STRAINED) == ["Fatigue"]
     service.record_break_action("Fatigue", "Skip")
     assert run(FATIGUE_COOLDOWN_SECONDS - 400, STRAINED) == []  # no second fatigue alert inside 20 minutes
+
+
+def test_fatigue_alert_fires_when_strain_keeps_dipping(clocked):
+    _service, _source, run = clocked
+    raised = []
+    for _ in range(12):  # high strain broken by a short relaxed moment every 10 seconds
+        raised += run(8, STRAINED)
+        raised += run(2, RELAXED)
+    assert raised == ["Fatigue"]
 
 
 def test_unanswered_alert_closes_itself_and_work_timer_restarts(clocked):

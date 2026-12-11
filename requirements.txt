@@ -1,7 +1,7 @@
 # Tested target: Windows 10/11, Python 3.12 (64-bit)
 # MediaPipe 0.10.14 uses the contrib OpenCV distribution; avoid installing
 # opencv-python alongside it because both packages provide the same cv2 module.
-mediapipe==0.10.14
+mediapipe==0.10.18
 opencv-contrib-python==4.10.0.84
 numpy<2
 PyQt5==5.15.11

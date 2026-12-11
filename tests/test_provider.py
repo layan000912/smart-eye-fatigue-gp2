@@ -124,6 +124,25 @@ def test_latest_reports_last_frame_eye_state_not_second_average():
     assert reading["total_blinks"] == 1
 
 
+def test_blink_threshold_calibrates_to_low_open_eye_ear():
+    # This user's open eyes sit at EAR 0.24, close to the 0.22 setting, with landmark noise.
+    source = prov.RealMonitoringSource(0.22)
+    for i in range(60):
+        openness = 3.6 if i % 2 else 3.9  # EAR 0.24 / 0.26
+        source._on_face(_eye_landmarks(openness))
+    assert source.blink_threshold == pytest.approx(0.75 * 0.26, abs=0.01)
+    for i in range(60):  # the same noise no longer produces blinks
+        source._on_face(_eye_landmarks(3.0 if i % 3 == 0 else 3.9))  # EAR dips to 0.20
+    assert source.latest()["total_blinks"] == 0
+
+
+def test_calibration_never_raises_the_settings_threshold():
+    source = prov.RealMonitoringSource(0.22)
+    for _ in range(60):
+        source._on_face(_eye_landmarks(6.0))  # wide-open eyes, EAR 0.40
+    assert source.blink_threshold == pytest.approx(0.22)
+
+
 def test_face_warmup_clock_excludes_long_absence(monkeypatch):
     ticks = iter([100.0, 100.1, 105.0, 105.1])
     monkeypatch.setattr(prov.time, "monotonic", lambda: next(ticks))
