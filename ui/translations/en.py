@@ -319,7 +319,6 @@ STRINGS.update({
     "weekly.no_data": "There are no finished sessions this week yet, so there is nothing to report.",
     "weekly.not_configured": "Email is not set up yet. Press \"Set up email sending\" first.",
     "weekly.failed": "The report could not be sent. Check your email settings and internet connection.",
-    "settings.privacy.location": "Your accounts and sessions are stored only on this computer, in:",
     "settings.privacy.open_folder": "Open data folder",
     # email setup dialog
     # forgot password
