@@ -365,8 +365,8 @@ STRINGS.update({
 })
 
 STRINGS.update({
-    "smtp.title": "إرسال البريد (حساب SMTP)",
-    "smtp.hint": "لصاحب المشروع: يرسل Smart Eye التقارير والرموز عبر حساب SMTP واحد. المستخدم العادي لا يحتاج هذا. Brevo (مجاني، 300 يومياً): الخادم smtp-relay.brevo.com والمنفذ 587 واسم دخول SMTP ومفتاح SMTP وعنوان مرسِل موثّق في خانة From. Gmail: smtp.gmail.com والمنفذ 587 وبريدك وكلمة مرور تطبيق. تبقى الإعدادات على هذا الجهاز في ملف .env.", "smtp.hint_old": "يرسل Smart Eye التقارير والرموز من حساب Gmail واحد. استخدم كلمة مرور التطبيقات (حساب Google > الأمان > التحقق بخطوتين > كلمات مرور التطبيقات) وليس كلمة مرورك العادية. تبقى الإعدادات على هذا الجهاز في ملف .env.",
+    "smtp.title": "SMTP",
+    "smtp.hint": "",
     "smtp.title_box": "إعدادات البريد",
     "smtp.host": "خادم SMTP",
     "smtp.port": "منفذ SMTP (587 = STARTTLS)",
@@ -405,7 +405,7 @@ STRINGS.update({
     "event.camera.title": "تعذر الاتصال بالكاميرا",
 })
 STRINGS.update({
-    "smtp.advanced_show": "متقدم: إعدادات خادم البريد (لصاحب المشروع)",
+    "smtp.advanced_show": "متقدم: إعدادات خادم البريد",
     "smtp.advanced_hide": "إخفاء إعدادات خادم البريد",
     "smtp.status_ready": "إرسال البريد مُعد. تُرسل التقارير من {sender}.",
     "smtp.status_missing": "إرسال البريد غير مُعد. ما زال بإمكانك حفظ تقريرك الأسبوعي كملف PDF على هذا الجهاز.",

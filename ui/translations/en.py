@@ -410,7 +410,7 @@ STRINGS.update({
     "event.camera.title": "Camera unavailable",
 })
 STRINGS.update({
-    "smtp.advanced_show": "Advanced: email server settings (for the project owner)",
+    "smtp.advanced_show": "Advanced: email server settings",
     "smtp.advanced_hide": "Hide email server settings",
     "smtp.status_ready": "Email sending is set up. Reports are sent from {sender}.",
     "smtp.status_missing": "Email sending is not set up. You can still save your weekly report as a PDF on this computer.",

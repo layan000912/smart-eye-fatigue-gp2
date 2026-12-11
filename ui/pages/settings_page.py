@@ -432,7 +432,6 @@ class SettingsPage(ScrollPage):
         advanced = QVBoxLayout()
         advanced.setSpacing(8)
         advanced.addWidget(Text("smtp.title", role="subheading"))
-        advanced.addWidget(Text("smtp.hint", role="small", wrap=True))
         self.smtp_host = QLineEdit("smtp.gmail.com")
         self.smtp_port = QLineEdit("587")
         self.smtp_username = QLineEdit()
