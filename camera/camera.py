@@ -17,11 +17,17 @@ class Camera:
         """Attempts to open the camera. Returns True on success, False on failure."""
         self.cap = None
         if os.name == "nt":
-            # Prefer DirectShow on Windows, then fall back to OpenCV's default backend.
-            cap = cv2.VideoCapture(self.camera_id, cv2.CAP_DSHOW)
-            if cap.isOpened():
-                self.cap = cap
-            else:
+            # Windows: try DirectShow, then Media Foundation. Some laptop cameras "open" on one
+            # backend but only ever return empty frames, so a backend counts only once it has
+            # delivered a real frame.
+            for backend in (cv2.CAP_DSHOW, cv2.CAP_MSMF):
+                cap = cv2.VideoCapture(self.camera_id, backend)
+                if cap.isOpened():
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.resolution[0])
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.resolution[1])
+                    if self._delivers_frames(cap):
+                        self.cap = cap
+                        return True
                 cap.release()
         if self.cap is None:
             self.cap = cv2.VideoCapture(self.camera_id)
@@ -35,6 +41,15 @@ class Camera:
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.resolution[0])
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.resolution[1])
         return True
+
+    @staticmethod
+    def _delivers_frames(cap, attempts: int = 15) -> bool:
+        """Cameras need a few reads to warm up; give them up to `attempts` tries."""
+        for _ in range(attempts):
+            ok, frame = cap.read()
+            if ok and frame is not None:
+                return True
+        return False
 
     def capture_frame(self):
         """

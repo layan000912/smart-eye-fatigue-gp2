@@ -6,6 +6,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# On Windows MediaPipe must be loaded before PyQt5, otherwise its DLL fails to initialise
+# and monitoring cannot start. Done here so every way of starting the app gets it.
+try:
+    import mediapipe  # noqa: F401,E402
+except ImportError:
+    pass  # reported later with a clear message when monitoring starts
+
 from PyQt5.QtCore import QLocale, Qt  # noqa: E402
 from PyQt5.QtGui import QIcon  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QMessageBox  # noqa: E402

@@ -51,3 +51,15 @@ def test_camera_read_failure_returns_none(monkeypatch):
     assert camera.open() is True
     assert camera.capture_frame() is None
     camera.release()
+
+
+def test_windows_skips_a_backend_that_opens_but_gives_no_frames(monkeypatch):
+    import camera.camera as cam
+
+    dead, alive = FakeCapture(frame_ok=False), FakeCapture()
+    captures = {cam.cv2.CAP_DSHOW: dead, cam.cv2.CAP_MSMF: alive}
+    monkeypatch.setattr("camera.camera.os.name", "nt")
+    monkeypatch.setattr("camera.camera.cv2.VideoCapture", lambda index, backend=None: captures[backend])
+    camera = Camera(camera_id=0)
+    assert camera.open() is True
+    assert camera.cap is alive and dead.released is True

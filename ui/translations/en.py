@@ -370,7 +370,7 @@ STRINGS.update({
 })
 
 STRINGS.update({
-    "smtp.title": "SMTP)",
+    "smtp.title": "SMTP",
     "smtp.hint": "",
     "smtp.title_box": "Email settings",
     "smtp.host": "SMTP server",
